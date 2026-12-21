@@ -1,0 +1,21 @@
+order_id,customer_name,order_date,city,price,quantity,status
+101,Rohan Sharma,2026-01-05,Kanpur,1200,2,Delivered
+102,Priya Verma,2026-01-06,Lucknow,"₹1,500",1,Delivered
+103,Amit Gupta,07/01/2026, kanpur ,850,3,Delivered
+104,Neha Singh,2026-01-08,Delhi,,2,Pending
+105,Karan Mehta,2026-01-09,N/A,450 Rs,1,Delivered
+106,Ananya Rai,"Jan 10, 2026",KANPUR,2100,2,Cancelled
+107,Vikram Joshi,2026-01-11,Noida,999,-5,Delivered
+108,Sneha Patel,2026-01-12,Kanpur,9999999,1,Delivered
+109,-,2026-01-13,Lucknow,650,4,
+101,Rohan Sharma,2026-01-05,Kanpur,1200,2,Delivered
+105,Nitin Kashyap,"Apr 18 , 2026",Pune,6000,600,Cancelled
+108,Prince Kashyap,01-12-2026,Kanpur,500,20,Delivered
+103,Nishant Singh,2026-12-01,Delhi,400,60,Delivered
+109,Raghuveer Kumar,2026-05-12,Bihar,500,50,Cancelled
+106,Nikhil Pal,"Jan 15 2026",Lucknow,5000,600,Delivered
+107,Rajesh Kumar,2026-12-15,Kanpur,"rs 890",5,Delivered
+108,Sneha Patel,2026-01-12,Kanpur,9999999,1,Delivered
+109,-,2026-01-13,Lucknow,650,4,
+101,Rohan Sharma,2026-01-05,Kanpur,1200,2,Delivered
+105,Nitin Kashyap,"Apr 18 , 2026",Pune,6000,600,Cancelled
