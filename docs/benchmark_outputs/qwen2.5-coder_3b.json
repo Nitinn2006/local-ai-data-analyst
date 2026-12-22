@@ -1,0 +1,53 @@
+{
+  "dataset_summary": "The dataset contains 20 rows and 7 columns. There are 5 duplicate rows, 2 placeholder nulls in 'customer_name', 1 missing value in 'city', 1 missing value in 'price', and 2 placeholder nulls in 'status'. The 'order_date' column has mixed date formats, the 'price' column contains numeric values stored as text, and there are inconsistent capitalization issues in 'customer_name' and 'status'.",
+  "steps": [
+    {
+      "column": "ALL",
+      "issue": "Table-level duplicates detected. Consider dropping them using drop_duplicates(column='ALL').",
+      "action": "drop_duplicates",
+      "details": "Duplicate_rows: 5"
+    },
+    {
+      "column": "customer_name",
+      "issue": "Placeholder nulls detected in 'customer_name'. Consider replacing them with standard missing values using replace_fake_nulls.",
+      "action": "replace_fake_nulls",
+      "details": "fake_null_count: 2"
+    },
+    {
+      "column": "city",
+      "issue": "Missing value detected in 'city'. Consider handling it using handle_missing.",
+      "action": "handle_missing",
+      "details": "null_count: 1"
+    },
+    {
+      "column": "price",
+      "issue": "Missing value detected in 'price'. Consider handling it using handle_missing.",
+      "action": "handle_missing",
+      "details": "null_count: 1"
+    },
+    {
+      "column": "status",
+      "issue": "Placeholder nulls detected in 'status'. Consider replacing them with standard missing values using replace_fake_nulls.",
+      "action": "replace_fake_nulls",
+      "details": "fake_null_count: 2"
+    },
+    {
+      "column": "order_date",
+      "issue": "Mixed date formats detected in 'order_date'. Consider parsing dates using parse_dates.",
+      "action": "parse_dates",
+      "details": "has_whitespace_issues: false, fake_null_count: 0"
+    },
+    {
+      "column": "customer_name",
+      "issue": "Inconsistent capitalization detected in 'customer_name'. Consider standardizing case using standardize_case.",
+      "action": "standardize_case",
+      "details": "has_whitespace_issues: false, fake_null_count: 2"
+    },
+    {
+      "column": "status",
+      "issue": "Inconsistent capitalization detected in 'status'. Consider standardizing case using standardize_case.",
+      "action": "standardize_case",
+      "details": "has_whitespace_issues: false, fake_null_count: 0"
+    }
+  ]
+}

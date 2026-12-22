@@ -1,0 +1,53 @@
+{
+  "dataset_summary": "The dataset has 20 rows and 7 columns. There are 5 duplicate rows in the entire dataset. The 'city' column has leading/trailing whitespace issues (e.g., ' kanpur '), null values (1 row), and inconsistent capitalization (e.g., 'KANPUR'). The 'price' column contains non-numeric strings with currency symbols and units (e.g., '₹1,500', '450 Rs'), null values (1 row), and whitespace issues. The 'order_date' column has mixed date formats (e.g., '2026-01-05', '07/01/2026'). The 'quantity' column has a negative value (-5) which is impossible for quantity.",
+  "steps": [
+    {
+      "column": "ALL",
+      "issue": "Duplicate rows exist in the dataset",
+      "action": "drop_duplicates",
+      "details": "There are 5 duplicate rows detected"
+    },
+    {
+      "column": "city",
+      "issue": "Leading and trailing whitespace present in city names",
+      "action": "strip_whitespace",
+      "details": "Values like ' kanpur ' have leading/trailing spaces"
+    },
+    {
+      "column": "city",
+      "issue": "Inconsistent capitalization of city names",
+      "action": "standardize_case",
+      "details": "Values like 'KANPUR' and 'kanpur' exist in the column"
+    },
+    {
+      "column": "city",
+      "issue": "Missing values in city column",
+      "action": "handle_missing",
+      "details": "1 row has null value for city"
+    },
+    {
+      "column": "price",
+      "issue": "Non-numeric strings with currency symbols and units",
+      "action": "convert_to_numeric",
+      "details": "Values like '₹1,500' and '450 Rs' contain non-numeric characters that need cleaning"
+    },
+    {
+      "column": "price",
+      "issue": "Missing values in price column",
+      "action": "handle_missing",
+      "details": "1 row has null value for price"
+    },
+    {
+      "column": "order_date",
+      "issue": "Mixed date formats in order dates",
+      "action": "parse_dates",
+      "details": "Dates are in both 'YYYY-MM-DD' and 'MM/DD/YYYY' formats (e.g., '2026-01-05', '07/01/2026')"
+    },
+    {
+      "column": "quantity",
+      "issue": "Impossible negative quantity value",
+      "action": "flag_outliers",
+      "details": "The minimum quantity is -5, which is invalid for a physical count"
+    }
+  ]
+}

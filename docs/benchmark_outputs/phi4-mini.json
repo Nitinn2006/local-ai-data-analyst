@@ -1,0 +1,29 @@
+{
+  "dataset_summary": "[{'issue': 'Table-level duplicates', 'steps': [{'step_name': 'drop_duplicates', 'column_names': ['order_id']}]}, {'issue': 'Missing and placeholder values in city column', 'steps': [{'step_name': 'replace_fake_nulls', 'column_name': 'city'}, {'step_name': 'handle_missing', 'column_name': 'city'}]}, {'issue': 'Type mismatches for price column (stored as text)', 'steps': [{'step_name': 'convert_to_numeric', 'column_names': ['price']}]}]",
+  "steps": [
+    {
+      "column": "order_id",
+      "issue": "Table-level duplicates detected. Drop duplicate rows.",
+      "action": "drop_duplicates",
+      "details": "Duplicate order IDs found in the dataset."
+    },
+    {
+      "column": "city",
+      "issue": "Missing values and inconsistent capitalization detected in city column.",
+      "action": "replace_fake_nulls",
+      "details": "Placeholder/fake null value 'null' present. Standardize to a consistent representation like NaN or an empty string."
+    },
+    {
+      "column": "city",
+      "issue": "Missing values and inconsistent capitalization detected in city column.",
+      "action": "handle_missing",
+      "details": "Handle missing data by either removing the row, imputing with mean/mode/median/categorical value based on context or using a placeholder."
+    },
+    {
+      "column": "price",
+      "issue": "Numeric values stored as text indicating type mismatch.",
+      "action": "convert_to_numeric",
+      "details": "Convert '₹1,500', '450 Rs' to numeric format for consistent analysis and calculations. Remove non-numeric characters like currency symbols."
+    }
+  ]
+}
