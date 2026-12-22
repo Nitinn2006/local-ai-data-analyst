@@ -12,6 +12,7 @@ MODELS = [
     ("qwen2.5-coder:3b", None),
     ("qwen3:4b", False),
     ("phi4-mini", None),
+    ("huihui_ai/qwen3.5-abliterated:4B", False)
 ]
 
 OUT_DIR = ROOT / "docs" / "benchmark_outputs"
@@ -33,7 +34,7 @@ def run_benchmark():
             eval_s = (response.eval_duration or 0) / 1e9
             tok_per_sec = (eval_tokens / eval_s) if eval_s > 0 else 0.0
 
-            safe_name = model_name.replace(":", "_")
+            safe_name = model_name.replace(":", "_").replace("/", "_")
             out_file = OUT_DIR / f"{safe_name}.json"
             out_file.write_text(plan.model_dump_json(indent=2), encoding="utf-8")
 
