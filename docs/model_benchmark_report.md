@@ -1,7 +1,10 @@
 # Local LLM Planner Benchmark Report
 
 ## Objective
-Evaluate four 3B–4.5B local LLMs on consumer 4 GB VRAM hardware for structured data-cleaning planning (`src/planner.py`) using a locked, dataset-agnostic audit prompt and Pydantic schema validation.
+Evaluate four 3B–4.5B local LLMs on consumer 4 GB VRAM hardware for structured data-cleaning planning (`src/data_pipeline/planner.py`) using a locked, dataset-agnostic audit prompt and Pydantic schema validation.
+
+> [!NOTE]
+> These saved outputs were recorded against the **pre-fix profiler** (which had `simple_rows`/`simple_values` typos instead of `sample_rows`/`sample_values` and let `pd.read_csv()` silently convert `"N/A"` into `NaN`). Re-run `scripts/benchmark.py` before comparing new model scores against this table.
 
 ## Test Environment & Setup
 * **Hardware:** ASUS VivoBook 16X — Intel Core i5-12500H, NVIDIA GeForce RTX 2050 (4 GB VRAM), 16 GB RAM, 512 GB SSD (Windows 11)
@@ -46,7 +49,8 @@ Evaluate four 3B–4.5B local LLMs on consumer 4 GB VRAM hardware for structured
 2. **Counter reading vs. sample reasoning:** `qwen2.5-coder:3b` caught every issue backed by explicit integer counters (`duplicate_rows`, `null_count`, `fake_null_count`), actually outscoring the larger models on Bug 2, but missed issues that required reading `sample_rows` (`₹1,500`, `' kanpur '`, `-5`). `qwen3:4b` caught every sample-level issue with concrete evidence in `details`, missing only `replace_fake_nulls`.
 3. **Strong runner-up with subtle text-imputation & footprint drawbacks:** `huihui_ai/qwen3.5-abliterated:4B` correctly inferred `DD/MM/YYYY` for `order_date`, omitted `order_id`, and caught `price` and `quantity`. However, it missed `standardize_case` and `replace_fake_nulls`, suggested replacing nulls with a **"median"** on categorical text columns (`city`, `status`), produced minor formatting glitches (`(₹, , Rs)` and non-ASCII hyphens/quotes), and carries extra multimodal (vision/tools/thinking) weights at `3.3 GB` on disk compared to `2.5 GB` for `qwen3:4b`. Because it is an abliterated community checkpoint without standard safety optimisation, it is also less suitable as a default pipeline dependency.
 4. **Speed vs. accuracy on 4 GB VRAM:** `qwen2.5-coder:3b` (`1.9 GB`) likely fits comfortably inside 4 GB VRAM and ran at `35.6 tok/s`, whereas `qwen3:4b` (`2.5 GB`) likely experienced partial VRAM spillover at `num_ctx=4096`, dropping to `14.5 tok/s` with a `25.85 s` cold load.
-5. **Deterministic guardrails remain essential:** `qwen3:4b` assumed `MM/DD/YYYY` for `'07/01/2026'`, while `huihui_ai/qwen3.5-abliterated:4B` emitted non-ASCII hyphens (`YYYY‑MM‑DD`) and suggested numeric imputation on text columns. Day 3's executor (`src/sandbox.py`) should therefore enforce deterministic rules (e.g., `dayfirst=True` for Indian dates, mode/placeholder imputation for text, and fake-null normalisation) rather than executing LLM `details` literally.
+5. **Deterministic guardrails remain essential:** `qwen3:4b` assumed `MM/DD/YYYY` for `'07/01/2026'`, while `huihui_ai/qwen3.5-abliterated:4B` emitted non-ASCII hyphens (`YYYY‑MM‑DD`) and suggested numeric imputation on text columns. Day 3's deterministic executor (`src/data_pipeline/executor.py`) should therefore enforce deterministic rules (e.g., inferred/configurable `dayfirst`, safe missing-value policies, and fake-null normalisation) rather than executing LLM `details` literally (`sandbox.py` is reserved for Day 4 subprocess execution of LLM-generated SQL/Python).
+6. **Audit corrections on `qwen3:4b` output and fixture data:** Reviewing [qwen3_4b.json](./benchmark_outputs/qwen3_4b.json) against the actual profile shows the `5.5 / 6` score was generous on Bug 2 and missed subtle defects: `qwen3:4b` missed `customer_name` fake nulls (`"-"` × 2), missed `status` real nulls (2 rows / 10%), missed the `price` outlier (`9999999`, outside `head(5)`), and hallucinated *"whitespace issues"* on `price` in `dataset_summary` without adding a corresponding step. Additionally, `data/messy_data.csv` reuses `order_id` values (`105`–`109`) across different customers.
 
 ---
 
@@ -54,7 +58,7 @@ Evaluate four 3B–4.5B local LLMs on consumer 4 GB VRAM hardware for structured
 
 **Selected default planner model:** `qwen3:4b` with `think=False`.
 
-In a batch local data-cleaning pipeline, waiting ~50–79 seconds per uploaded CSV is an acceptable trade-off over a faster 20-second model that misses half the data bugs or a larger abliterated multimodal model (`3.3 GB`) with slightly lower accuracy (`5.0 / 6`) and weaker text-imputation advice. Keeping `qwen3:4b` warm in memory avoids repeating the `25.85 s` cold-load overhead on follow-up runs, and the remaining `replace_fake_nulls` gap (`0.5 / 6`) will be handled deterministically in `src/sandbox.py`.
+In a batch local data-cleaning pipeline, waiting ~50–79 seconds per uploaded CSV is an acceptable trade-off over a faster 20-second model that misses half the data bugs or a larger abliterated multimodal model (`3.3 GB`) with slightly lower accuracy (`5.0 / 6`) and weaker text-imputation advice. Keeping `qwen3:4b` warm in memory avoids repeating the `25.85 s` cold-load overhead on follow-up runs, and the remaining `replace_fake_nulls` gap (`0.5 / 6`) will be handled deterministically in `src/data_pipeline/executor.py`.
 
 ### Note on Benchmarking Script
 `scripts/benchmark.py` sanitises model tags with `model_name.replace(":", "_").replace("/", "_")` so namespaced Ollama tags such as `huihui_ai/qwen3.5-abliterated:4B` save cleanly on Windows without triggering missing-subdirectory `FileNotFoundError` crashes.

@@ -1,8 +1,9 @@
+import copy
 import json
 from typing import Literal
 from ollama import chat
 from pydantic import BaseModel, Field
-from profiler import profiler_csv
+from .profiler import profiler_csv
 
 
 class CleaningStep(BaseModel):
@@ -27,21 +28,38 @@ class CleaningPlan(BaseModel):
     steps: list[CleaningStep] = Field(description="Ordered list of cleaning steps needed for the dataset")
 
 
+def build_plan_schema(columns: list[str]) -> dict:
+    schema = copy.deepcopy(CleaningPlan.model_json_schema())
+    step_props = schema["$defs"]["CleaningStep"]["properties"]
+    step_props["column"]["enum"] = ["ALL", *columns]
+    return schema
+
+
+def validate_plan_columns(plan: CleaningPlan, valid_columns: set[str]) -> CleaningPlan:
+    allowed = valid_columns | {"ALL"}
+    invalid = [step.column for step in plan.steps if step.column not in allowed]
+    if invalid:
+        raise ValueError(f"CleaningPlan references unknown column(s): {invalid}")
+    return plan
+
+
 def create_cleaning_plan(
     profile: dict,
     model_name: str = "qwen3:4b",
     think: bool | None = False,
 ):
+    columns = list(profile["column_info"].keys())
     profile_text = json.dumps(profile, indent=2, ensure_ascii=False)
     system_prompt = """You are a strict data-cleaning planner.
 Audit the entire dataset profile JSON—including file_info, every column in column_info, and sample_rows—and report ALL real data quality issues supported by the report.
+Pay attention to deterministic flags such as fake_null_count, fake_null_examples, has_whitespace_issues, has_mixed_case, looks_numeric_text, has_mixed_date_formats, negative_count, and outlier_examples.
 
 Systematically check for:
 1. Table-level duplicates: If duplicate_rows > 0, add a 'drop_duplicates' step with column='ALL'.
-2. Missing and placeholder values: Flag placeholder/fake nulls with 'replace_fake_nulls' and standard missing values (null_count > 0) with 'handle_missing'.
-3. Type mismatches: Check dtype and sample_rows for numeric columns stored as text (due to symbols, separators, or units) using 'convert_to_numeric', and date/time columns with mixed formats using 'parse_dates'.
+2. Missing and placeholder values: Flag placeholder/fake nulls (fake_null_count > 0) with 'replace_fake_nulls' and standard missing values (null_count > 0) with 'handle_missing'.
+3. Type mismatches: Check dtype, looks_numeric_text, has_mixed_date_formats, and sample_rows for numeric columns stored as text using 'convert_to_numeric', and date/time columns with mixed formats using 'parse_dates'.
 4. Text hygiene: Flag leading/trailing whitespace with 'strip_whitespace' and inconsistent capitalisation with 'standardize_case' as separate steps when both appear.
-5. Numeric anomalies: Check numeric stats and sample_rows for impossible values or extreme outliers using 'flag_outliers'.
+5. Numeric anomalies: Check numeric stats, negative_count, outlier_examples, and sample_rows for impossible values or extreme outliers using 'flag_outliers'.
 
 Rules:
 - Every single issue mentioned in dataset_summary MUST have a corresponding entry in steps.
@@ -62,7 +80,7 @@ Rules:
                 "content": f"Inspect the full profile JSON below and list every cleaning step needed:\n{profile_text}",
             },
         ],
-        format=CleaningPlan.model_json_schema(),
+        format=build_plan_schema(columns),
         options={
             "temperature": 0,
             "num_ctx": 4096,
@@ -73,10 +91,11 @@ Rules:
     )
 
     plan = CleaningPlan.model_validate_json(response.message.content)
+    validate_plan_columns(plan, set(columns))
     return plan, response
 
 
 if __name__ == "__main__":
     report = profiler_csv("data/messy_data.csv")
-    plan, response = create_cleaning_plan(report)
+    plan, _ = create_cleaning_plan(report)
     print(plan.model_dump_json(indent=2))

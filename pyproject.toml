@@ -1,7 +1,7 @@
 [project]
 name = "data-pipeline"
 version = "0.1.0"
-description = "Add your description here"
+description = "Local LLM-assisted CSV profiling and data-cleaning planner"
 readme = "README.md"
 authors = [
     { name = "Nitin Kashyap", email = "nk3320427@gmail.com" }

@@ -1,17 +1,15 @@
 import subprocess
-import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "src"))
+from data_pipeline.planner import create_cleaning_plan
+from data_pipeline.profiler import profiler_csv
 
-from planner import create_cleaning_plan
-from profiler import profiler_csv
+ROOT = Path(__file__).resolve().parent.parent
 
 MODELS = [
     ("qwen2.5-coder:3b", None),
     ("qwen3:4b", False),
-    ("phi4-mini", None),
+    #("phi4-mini", None),
     ("huihui_ai/qwen3.5-abliterated:4B", False)
 ]
 

@@ -1,0 +1,391 @@
+{
+  "input_path": "data\\messy_data.csv",
+  "output_path": "data\\cleaned_messy_data.csv",
+  "rows_before": 20,
+  "rows_after": 15,
+  "rows_dropped": 5,
+  "flagged_rows": 3,
+  "execution_log": [
+    {
+      "column": "city",
+      "action": "strip_whitespace",
+      "issue": "Leading and trailing whitespace present in city names",
+      "details": "Values like ' kanpur ' have leading/trailing spaces",
+      "status": "applied",
+      "cells_changed": 1,
+      "warnings": []
+    },
+    {
+      "column": "city",
+      "action": "standardize_case",
+      "issue": "Inconsistent capitalization of city names",
+      "details": "Values like 'KANPUR' and 'kanpur' exist in the column",
+      "status": "applied",
+      "cells_changed": 2,
+      "warnings": []
+    },
+    {
+      "column": "price",
+      "action": "convert_to_numeric",
+      "issue": "Non-numeric strings with currency symbols and units",
+      "details": "Values like '₹1,500' and '450 Rs' contain non-numeric characters that need cleaning",
+      "status": "applied",
+      "cells_changed": 3,
+      "warnings": []
+    },
+    {
+      "column": "order_date",
+      "action": "parse_dates",
+      "issue": "Mixed date formats in order dates",
+      "details": "Dates are in both 'YYYY-MM-DD' and 'MM/DD/YYYY' formats (e.g., '2026-01-05', '07/01/2026')",
+      "status": "applied",
+      "cells_changed": 6,
+      "warnings": [
+        "Ambiguous numeric dates (e.g. '07/01/2026'); assumed dayfirst=True."
+      ]
+    },
+    {
+      "column": "ALL",
+      "action": "drop_duplicates",
+      "issue": "Duplicate rows exist in the dataset",
+      "details": "There are 5 duplicate rows detected",
+      "status": "applied",
+      "rows_changed": 5,
+      "warnings": []
+    },
+    {
+      "column": "city",
+      "action": "handle_missing",
+      "issue": "Missing values in city column",
+      "details": "1 row has null value for city",
+      "status": "applied",
+      "cells_changed": 0,
+      "warnings": []
+    },
+    {
+      "column": "price",
+      "action": "handle_missing",
+      "issue": "Missing values in price column",
+      "details": "1 row has null value for price",
+      "status": "applied",
+      "cells_changed": 0,
+      "warnings": [
+        "Left 1 missing numeric value(s) as NA (policy='leave')."
+      ]
+    },
+    {
+      "column": "quantity",
+      "action": "flag_outliers",
+      "issue": "Impossible negative quantity value",
+      "details": "The minimum quantity is -5, which is invalid for a physical count",
+      "status": "applied",
+      "cells_changed": 3,
+      "warnings": []
+    }
+  ],
+  "before_summary": {
+    "file_info": {
+      "rows": 20,
+      "columns": 7,
+      "duplicate_rows": 5
+    },
+    "column_info": {
+      "order_id": {
+        "dtype": "int64",
+        "null_count": 0,
+        "null_pct": 0.0,
+        "fake_null_count": 0,
+        "unique_count": 9,
+        "min": 101.0,
+        "max": 109.0,
+        "median": 105.5
+      },
+      "customer_name": {
+        "dtype": "str",
+        "null_count": 0,
+        "null_pct": 0.0,
+        "fake_null_count": 2,
+        "unique_count": 14,
+        "fake_null_examples": [
+          "-"
+        ],
+        "sample_values": [
+          "Rohan Sharma",
+          "Priya Verma",
+          "Amit Gupta",
+          "Neha Singh",
+          "Karan Mehta"
+        ],
+        "has_whitespace_issues": false,
+        "has_mixed_case": false
+      },
+      "order_date": {
+        "dtype": "str",
+        "null_count": 0,
+        "null_pct": 0.0,
+        "fake_null_count": 0,
+        "unique_count": 15,
+        "sample_values": [
+          "2026-01-05",
+          "2026-01-06",
+          "07/01/2026",
+          "2026-01-08",
+          "2026-01-09"
+        ],
+        "has_whitespace_issues": false,
+        "has_mixed_case": false,
+        "has_mixed_date_formats": true,
+        "date_format_examples": [
+          "2026-01-05",
+          "07/01/2026",
+          "Jan 10, 2026",
+          "Apr 18 , 2026",
+          "01-12-2026"
+        ]
+      },
+      "city": {
+        "dtype": "str",
+        "null_count": 0,
+        "null_pct": 0.0,
+        "fake_null_count": 1,
+        "unique_count": 8,
+        "fake_null_examples": [
+          "N/A"
+        ],
+        "sample_values": [
+          "Kanpur",
+          "Lucknow",
+          " kanpur ",
+          "Delhi",
+          "KANPUR"
+        ],
+        "has_whitespace_issues": true,
+        "whitespace_examples": [
+          " kanpur "
+        ],
+        "has_mixed_case": true,
+        "mixed_case_examples": [
+          "Kanpur",
+          "kanpur",
+          "KANPUR"
+        ]
+      },
+      "price": {
+        "dtype": "str",
+        "null_count": 1,
+        "null_pct": 5.0,
+        "fake_null_count": 0,
+        "unique_count": 13,
+        "sample_values": [
+          "1200",
+          "₹1,500",
+          "850",
+          "450 Rs",
+          "2100"
+        ],
+        "has_whitespace_issues": false,
+        "has_mixed_case": false,
+        "looks_numeric_text": true,
+        "numeric_text_examples": [
+          "₹1,500",
+          "450 Rs",
+          "rs 890"
+        ],
+        "outlier_examples": [
+          9999999.0
+        ]
+      },
+      "quantity": {
+        "dtype": "int64",
+        "null_count": 0,
+        "null_pct": 0.0,
+        "fake_null_count": 0,
+        "unique_count": 10,
+        "min": -5.0,
+        "max": 600.0,
+        "median": 2.5,
+        "negative_count": 1,
+        "outlier_examples": [
+          600.0
+        ]
+      },
+      "status": {
+        "dtype": "str",
+        "null_count": 2,
+        "null_pct": 10.0,
+        "fake_null_count": 0,
+        "unique_count": 3,
+        "sample_values": [
+          "Delivered",
+          "Pending",
+          "Cancelled"
+        ],
+        "has_whitespace_issues": false,
+        "has_mixed_case": false
+      }
+    }
+  },
+  "after_summary": {
+    "file_info": {
+      "rows": 15,
+      "columns": 8,
+      "duplicate_rows": 0
+    },
+    "column_info": {
+      "order_id": {
+        "dtype": "int64",
+        "null_count": 0,
+        "null_pct": 0.0,
+        "fake_null_count": 0,
+        "unique_count": 9,
+        "min": 101.0,
+        "max": 109.0,
+        "median": 106.0
+      },
+      "customer_name": {
+        "dtype": "str",
+        "null_count": 0,
+        "null_pct": 0.0,
+        "fake_null_count": 1,
+        "unique_count": 14,
+        "fake_null_examples": [
+          "-"
+        ],
+        "sample_values": [
+          "Rohan Sharma",
+          "Priya Verma",
+          "Amit Gupta",
+          "Neha Singh",
+          "Karan Mehta"
+        ],
+        "has_whitespace_issues": false,
+        "has_mixed_case": false
+      },
+      "order_date": {
+        "dtype": "str",
+        "null_count": 0,
+        "null_pct": 0.0,
+        "fake_null_count": 0,
+        "unique_count": 14,
+        "sample_values": [
+          "2026-01-05",
+          "2026-01-06",
+          "2026-01-07",
+          "2026-01-08",
+          "2026-01-09"
+        ],
+        "has_whitespace_issues": false,
+        "has_mixed_case": false
+      },
+      "city": {
+        "dtype": "str",
+        "null_count": 0,
+        "null_pct": 0.0,
+        "fake_null_count": 1,
+        "unique_count": 6,
+        "fake_null_examples": [
+          "N/A"
+        ],
+        "sample_values": [
+          "Kanpur",
+          "Lucknow",
+          "Delhi",
+          "Noida",
+          "Pune"
+        ],
+        "has_whitespace_issues": false,
+        "has_mixed_case": false
+      },
+      "price": {
+        "dtype": "int64",
+        "null_count": 1,
+        "null_pct": 6.67,
+        "fake_null_count": 0,
+        "unique_count": 13,
+        "min": 400.0,
+        "max": 9999999.0,
+        "median": 944.5,
+        "outlier_examples": [
+          9999999.0
+        ]
+      },
+      "quantity": {
+        "dtype": "int64",
+        "null_count": 0,
+        "null_pct": 0.0,
+        "fake_null_count": 0,
+        "unique_count": 10,
+        "min": -5.0,
+        "max": 600.0,
+        "median": 3.0,
+        "negative_count": 1,
+        "outlier_examples": [
+          600.0
+        ]
+      },
+      "status": {
+        "dtype": "str",
+        "null_count": 1,
+        "null_pct": 6.67,
+        "fake_null_count": 0,
+        "unique_count": 3,
+        "sample_values": [
+          "Delivered",
+          "Pending",
+          "Cancelled"
+        ],
+        "has_whitespace_issues": false,
+        "has_mixed_case": false
+      },
+      "_quality_flags": {
+        "dtype": "str",
+        "null_count": 12,
+        "null_pct": 80.0,
+        "fake_null_count": 0,
+        "unique_count": 2,
+        "sample_values": [
+          "quantity:negative",
+          "quantity:iqr_high"
+        ],
+        "has_whitespace_issues": false,
+        "has_mixed_case": false
+      }
+    }
+  },
+  "verification_checks": [
+    {
+      "check": "original_columns_preserved",
+      "passed": true,
+      "detail": "missing=[], added=['_quality_flags']"
+    },
+    {
+      "check": "city:no_whitespace_issues",
+      "passed": true,
+      "detail": "True"
+    },
+    {
+      "check": "price:converted_from_text",
+      "passed": true,
+      "detail": "True"
+    },
+    {
+      "check": "order_date:consistent_date_formats",
+      "passed": true,
+      "detail": "True"
+    },
+    {
+      "check": "ALL:duplicate_rows_zero",
+      "passed": true,
+      "detail": "duplicate_rows after=0"
+    }
+  ],
+  "unaddressed_issues": [
+    "customer_name: 1 fake null(s) remain (['-'])",
+    "city: 1 fake null(s) remain (['N/A'])",
+    "price: 1 missing value(s) remain",
+    "price: outlier values present ([9999999.0])",
+    "quantity: 1 negative value(s)",
+    "quantity: outlier values present ([600.0])",
+    "status: 1 missing value(s) remain"
+  ]
+}
