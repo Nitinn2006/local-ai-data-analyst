@@ -13,7 +13,7 @@ from data_pipeline.planner import (
     create_cleaning_plan,
     validate_plan_columns,
 )
-from data_pipeline.profiler import profiler_csv
+from data_pipeline.profiler import compute_token_budget, profiler_csv
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -62,6 +62,12 @@ def check_edge_cases() -> None:
         assert report["column_info"]["id"]["null_pct"] == 0.0
         assert report["sample_rows"] == []
 
+        cp1252_csv = Path(tmp) / "latin.csv"
+        cp1252_csv.write_bytes("city,amount\nCafé,100\nMünchen,200\n".encode("cp1252"))
+        latin_report = profiler_csv(str(cp1252_csv))
+        assert latin_report["file_info"]["rows"] == 2
+        assert latin_report["sample_rows"][0]["city"] == "Café"
+
 
 def check_planner_validation() -> None:
     sig = inspect.signature(create_cleaning_plan)
@@ -76,6 +82,17 @@ def check_planner_validation() -> None:
     compact_text = _compact_profile_json(wide_profile)
     assert "\n" not in compact_text
     assert len(json.loads(compact_text)["sample_rows"]) == 2
+
+    # Dynamic token budget snaps to coarse buckets and fails loudly above max_ctx.
+    assert compute_token_budget(4000, num_predict=1024) == (4096, 1024)
+    assert compute_token_budget(10000, num_predict=4096) == (8192, 4096)
+    assert compute_token_budget(30000, num_predict=2048) == (16384, 2048)
+    try:
+        compute_token_budget(60000, num_predict=4096)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Expected ValueError when prompt exceeds max_ctx")
 
     columns = ["city", "price"]
     schema = build_plan_schema(columns)

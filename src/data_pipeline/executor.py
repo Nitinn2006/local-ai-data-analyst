@@ -11,7 +11,12 @@ from typing import Literal
 
 import pandas as pd
 
-from .planner import CleaningPlan, CleaningStep, validate_plan_columns
+from .planner import (
+    CleaningPlan,
+    CleaningStep,
+    build_deterministic_gap_steps,
+    validate_plan_columns,
+)
 from .profiler import (
     _CURRENCY_NOISE_RE,
     FAKE_NULLS,
@@ -435,7 +440,16 @@ def _verify_outputs(
         if entry["status"] != "applied":
             continue
         col, action = entry["column"], entry["action"]
-        if action == "drop_duplicates":
+        if action == "drop_empty_rows":
+            empty_after = after["file_info"].get("empty_rows", 0)
+            checks.append(
+                {
+                    "check": "ALL:no_empty_rows",
+                    "passed": empty_after == 0,
+                    "detail": f"empty_rows after={empty_after}",
+                }
+            )
+        elif action == "drop_duplicates":
             dup_after = after["file_info"]["duplicate_rows"]
             checks.append(
                 {
@@ -468,6 +482,8 @@ def _verify_outputs(
                 )
 
     unaddressed: list[str] = []
+    if after["file_info"].get("empty_rows", 0) > 0:
+        unaddressed.append(f"ALL: {after['file_info']['empty_rows']} empty row(s) remain")
     if after["file_info"]["duplicate_rows"] > 0:
         unaddressed.append(f"ALL: {after['file_info']['duplicate_rows']} duplicate row(s) remain")
     for col, stats in after["column_info"].items():
@@ -504,6 +520,7 @@ def execute_cleaning_plan(
     missing_text: Literal["leave", "unknown"] = "leave",
     missing_numeric: Literal["leave", "median"] = "leave",
     max_coercion_loss: float = 0.1,
+    auto_augment: bool = False,
 ) -> dict:
     # ponytail: in-memory pandas execution fits CSVs up to ~hundreds of MB;
     # swap to DuckDB for larger-than-RAM datasets.
@@ -514,14 +531,39 @@ def execute_cleaning_plan(
 
     df = read_raw_csv(in_path)
     validate_plan_columns(plan, set(df.columns))
+    before_profile = profiler_csv(in_path)
 
     # Convert exact empty CSV cells to pd.NA immediately so handle_missing detects
     # real blanks even when no replace_fake_nulls step exists for the column.
     df = df.map(lambda v: pd.NA if v == "" else v)
 
+    execution_log: list[dict] = []
+    if len(df) > 0 and len(df.columns) > 0:
+        all_blank = df.map(lambda v: pd.isna(v) or (isinstance(v, str) and v.strip() == "")).all(axis=1)
+        if all_blank.any():
+            dropped_blank = int(all_blank.sum())
+            df = df.loc[~all_blank].reset_index(drop=True)
+            execution_log.append(
+                {
+                    "column": "ALL",
+                    "action": "drop_empty_rows",
+                    "issue": f"{dropped_blank} completely blank row(s)",
+                    "details": "Dropped rows where every cell was empty or whitespace",
+                    "source": "builtin",
+                    "status": "applied",
+                    "rows_changed": dropped_blank,
+                    "warnings": [],
+                }
+            )
+
+    tagged_steps: list[tuple[CleaningStep, str]] = [(s, "plan") for s in plan.steps]
+    if auto_augment:
+        for gap_step in build_deterministic_gap_steps(before_profile, plan.steps):
+            tagged_steps.append((gap_step, "auto_augment"))
+
     ordered_steps = sorted(
-        plan.steps,
-        key=lambda step: ACTION_PRIORITY.get(step.action, 99),
+        tagged_steps,
+        key=lambda item: ACTION_PRIORITY.get(item[0].action, 99),
     )
 
     opts = {
@@ -532,8 +574,7 @@ def execute_cleaning_plan(
         "coerced_to_na": False,
     }
 
-    execution_log: list[dict] = []
-    for step in ordered_steps:
+    for step, source in ordered_steps:
         snapshot = df.copy()
         try:
             result = HANDLERS[step.action](df, step, opts)
@@ -556,13 +597,13 @@ def execute_cleaning_plan(
                 "action": step.action,
                 "issue": step.issue,
                 "details": step.details,
+                "source": source,
                 **result,
             }
         )
 
     _atomic_write_csv(df, out_path)
 
-    before_profile = profiler_csv(in_path)
     after_profile = profiler_csv(out_path)
     checks, unaddressed = _verify_outputs(before_profile, after_profile, execution_log)
 
@@ -600,6 +641,11 @@ def main() -> None:
     )
     parser.add_argument("--missing-text", choices=["leave", "unknown"], default="leave")
     parser.add_argument("--missing-numeric", choices=["leave", "median"], default="leave")
+    parser.add_argument(
+        "--no-augment",
+        action="store_true",
+        help="Run only LLM-generated steps without filling missed deterministic profiler steps",
+    )
     args = parser.parse_args()
 
     in_path = Path(args.input_csv)
@@ -619,6 +665,7 @@ def main() -> None:
         dayfirst=not args.monthfirst,
         missing_text=args.missing_text,
         missing_numeric=args.missing_numeric,
+        auto_augment=not args.no_augment,
     )
     text = json.dumps(report, indent=2, ensure_ascii=False)
     if args.report:

@@ -177,6 +177,52 @@ def check_overwrite_guard_and_empty() -> None:
         assert report["rows_before"] == 0 and report["rows_after"] == 0
 
 
+def check_empty_rows_and_auto_augment() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / "gaps.csv"
+        out = Path(tmp) / "out.csv"
+        src.write_text(
+            "city,phone,amount,status\n"
+            " Kanpur ,9876543210,100,Active\n"
+            ",,,\n"
+            " , , , \n"
+            "kanpur,+91 9876543211,200,N/A\n"
+            "KANPUR,9876543212,150,Active\n"
+            "Kanpur,9876543213,1000000,Active\n"
+            "Kanpur,9876543214,120,Active\n"
+            "Kanpur,9876543215,110,Active\n"
+            "Kanpur,9876543216,130,Active\n",
+            encoding="utf-8",
+        )
+        # Only pass amount conversion; auto_augment must fill whitespace, case, fake nulls,
+        # and amount outlier flag—while leaving phone as text (no convert_to_numeric / outlier flag).
+        plan = CleaningPlan(
+            dataset_summary="partial",
+            steps=[_step("amount", "convert_to_numeric")],
+        )
+        report = execute_cleaning_plan(src, out, plan, auto_augment=True)
+        assert report["before_summary"]["file_info"]["empty_rows"] == 2
+        assert "empty_rows" not in report["after_summary"]["file_info"]
+        assert report["rows_after"] == 7
+        assert all(c["passed"] for c in report["verification_checks"]), report["verification_checks"]
+
+        sources = {(e["column"], e["action"]): e["source"] for e in report["execution_log"]}
+        assert sources[("ALL", "drop_empty_rows")] == "builtin"
+        assert sources[("amount", "convert_to_numeric")] == "plan"
+        assert sources[("city", "strip_whitespace")] == "auto_augment"
+        assert sources[("city", "standardize_case")] == "auto_augment"
+        assert sources[("status", "replace_fake_nulls")] == "auto_augment"
+        assert sources[("amount", "flag_outliers")] == "auto_augment"
+        assert ("phone", "convert_to_numeric") not in sources
+        assert ("phone", "flag_outliers") not in sources
+
+        df = pd.read_csv(out, dtype=str, keep_default_na=False)
+        assert set(df["city"]) == {"Kanpur"}
+        assert "N/A" not in df["status"].tolist()
+        assert "+91 9876543211" in df["phone"].tolist()
+        assert any("amount:iqr_high" in f for f in df["_quality_flags"].tolist())
+
+
 if __name__ == "__main__":
     check_messy_data_with_qwen3_plan()
     check_canonical_case_and_tie_breaker()
@@ -185,4 +231,5 @@ if __name__ == "__main__":
     check_rollbacks_and_mixed_currencies()
     check_dedup_after_normalization()
     check_overwrite_guard_and_empty()
+    check_empty_rows_and_auto_augment()
     print("All executor checks passed.")

@@ -10,6 +10,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 from pydantic import BaseModel, Field
 
+from .profiler import compute_token_budget
 from .sandbox import describe_csv, run_sql
 
 
@@ -61,18 +62,28 @@ def _default_llm_call(
 ) -> AnalysisQuery:
     from ollama import chat
 
+    schema = AnalysisQuery.model_json_schema()
+    prompt_chars = sum(len(m["content"]) for m in messages) + len(
+        json.dumps(schema, separators=(",", ":"), ensure_ascii=False)
+    )
+    num_ctx, num_predict = compute_token_budget(prompt_chars, num_predict=512)
+
     extra = {"think": think} if think is not None else {}
     response = chat(
         model=model_name,
         messages=messages,
-        format=AnalysisQuery.model_json_schema(),
+        format=schema,
         options={
             "temperature": 0,
-            "num_ctx": 4096,
-            "num_predict": 512,
+            "num_ctx": num_ctx,
+            "num_predict": num_predict,
         },
         **extra,
     )
+    if getattr(response, "done_reason", None) == "length":
+        raise RuntimeError(
+            f"Analyst output was truncated (hit num_predict={num_predict}, num_ctx={num_ctx})."
+        )
     return AnalysisQuery.model_validate_json(response.message.content)
 
 

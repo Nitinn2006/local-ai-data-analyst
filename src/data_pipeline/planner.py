@@ -3,7 +3,18 @@ import json
 from typing import Literal
 from ollama import chat
 from pydantic import BaseModel, Field
-from .profiler import profiler_csv
+from .profiler import compute_token_budget, profiler_csv
+
+_ISSUE_FLAG_KEYS = (
+    "null_count",
+    "fake_null_count",
+    "has_whitespace_issues",
+    "has_mixed_case",
+    "looks_numeric_text",
+    "has_mixed_date_formats",
+    "negative_count",
+    "outlier_examples",
+)
 
 
 class CleaningStep(BaseModel):
@@ -50,6 +61,47 @@ def _compact_profile_json(profile: dict) -> str:
     return json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
 
 
+def build_deterministic_gap_steps(
+    profile: dict,
+    existing_steps: list[CleaningStep],
+) -> list[CleaningStep]:
+    """Fill safe mechanical steps the LLM missed (never auto-adds convert_to_numeric)."""
+    existing = {(s.column, s.action) for s in existing_steps}
+    added: list[CleaningStep] = []
+
+    def _add(column: str, action: str, issue: str) -> None:
+        if (column, action) not in existing:
+            existing.add((column, action))
+            added.append(
+                CleaningStep(column=column, issue=issue, action=action, details="auto-added from profiler")
+            )
+
+    if profile.get("file_info", {}).get("duplicate_rows", 0) > 0:
+        _add("ALL", "drop_duplicates", "Duplicate rows detected by profiler")
+
+    for col, stats in profile.get("column_info", {}).items():
+        if stats.get("has_whitespace_issues"):
+            _add(col, "strip_whitespace", "Leading/trailing whitespace detected by profiler")
+        if stats.get("fake_null_count", 0) > 0:
+            _add(col, "replace_fake_nulls", "Placeholder/fake null values detected by profiler")
+        if stats.get("has_mixed_case"):
+            _add(col, "standardize_case", "Inconsistent capitalisation detected by profiler")
+        if stats.get("has_mixed_date_formats"):
+            _add(col, "parse_dates", "Mixed date formats detected by profiler")
+        is_numeric = stats.get("dtype") in {"int64", "float64"} or (col, "convert_to_numeric") in existing
+        if is_numeric and (stats.get("negative_count", 0) > 0 or stats.get("outlier_examples")):
+            _add(col, "flag_outliers", "Negative or extreme outlier values detected by profiler")
+
+    return added
+
+
+def _estimate_plan_predict(profile: dict) -> int:
+    issue_count = 1 if profile.get("file_info", {}).get("duplicate_rows", 0) > 0 else 0
+    for col_stats in profile.get("column_info", {}).values():
+        issue_count += sum(1 for key in _ISSUE_FLAG_KEYS if col_stats.get(key))
+    return max(1024, min(4096, issue_count * 70 + 256))
+
+
 def create_cleaning_plan(
     profile: dict,
     model_name: str = "qwen3:4b",
@@ -57,6 +109,7 @@ def create_cleaning_plan(
 ):
     columns = list(profile["column_info"].keys())
     profile_text = _compact_profile_json(profile)
+    schema = build_plan_schema(columns)
     system_prompt = """You are a strict data-cleaning planner.
 Audit the entire dataset profile JSON—including file_info, every column in column_info, and sample_rows—and report ALL real data quality issues supported by the report.
 Pay attention to deterministic flags such as fake_null_count, fake_null_examples, has_whitespace_issues, has_mixed_case, looks_numeric_text, has_mixed_date_formats, negative_count, and outlier_examples.
@@ -76,22 +129,26 @@ Rules:
 - Write clear, concise plain-English descriptions in 'issue' and keep 'details' short (one brief phrase).
 - Return valid JSON matching the required schema."""
 
+    user_prompt = f"Inspect the full profile JSON below and list every cleaning step needed:\n{profile_text}"
+    schema_chars = len(json.dumps(schema, separators=(",", ":"), ensure_ascii=False))
+    num_ctx, num_predict = compute_token_budget(
+        len(system_prompt) + len(user_prompt) + schema_chars,
+        num_predict=_estimate_plan_predict(profile),
+    )
+
     extra = {"think": think} if think is not None else {}
 
     response = chat(
         model=model_name,
         messages=[
             {"role": "system", "content": system_prompt},
-            {
-                "role": "user",
-                "content": f"Inspect the full profile JSON below and list every cleaning step needed:\n{profile_text}",
-            },
+            {"role": "user", "content": user_prompt},
         ],
-        format=build_plan_schema(columns),
+        format=schema,
         options={
             "temperature": 0,
-            "num_ctx": 8192,
-            "num_predict": 4096,
+            "num_ctx": num_ctx,
+            "num_predict": num_predict,
             "repeat_penalty": 1.1,
         },
         **extra,
@@ -100,8 +157,8 @@ Rules:
     content = response.message.content
     if getattr(response, "done_reason", None) == "length":
         raise RuntimeError(
-            "Planner output was truncated (hit num_predict=4096). "
-            "Try a smaller CSV or increase num_predict in planner.py."
+            f"Planner output was truncated (hit num_predict={num_predict}, num_ctx={num_ctx}). "
+            "Try a smaller CSV or batch columns."
         )
 
     plan = CleaningPlan.model_validate_json(content)

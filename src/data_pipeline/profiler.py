@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import math
 import re
 import warnings
 import pandas as pd
@@ -8,10 +9,41 @@ FAKE_NULLS = {"n/a", "na", "null", "none", "-", "nan"}
 _CURRENCY_NOISE_RE = r"(?i)[₹$€£,\s]|\b(?:rs|inr|usd|eur|gbp)\b\.?"
 
 
+def compute_token_budget(
+    prompt_chars: int,
+    *,
+    num_predict: int,
+    min_ctx: int = 4096,
+    max_ctx: int = 16384,
+) -> tuple[int, int]:
+    # ponytail: chars/3 heuristic for JSON+schema prompts; switch to a real tokenizer
+    # or column batching if CSVs exceed max_ctx.
+    est_input = math.ceil(prompt_chars / 3) + 256
+    needed = est_input + num_predict
+    if needed > max_ctx:
+        raise ValueError(
+            f"Prompt + output estimate (~{needed} tokens) exceeds max_ctx={max_ctx}. "
+            "Dataset has too many columns/issues for a single LLM call."
+        )
+    for bucket in (4096, 8192, 16384):
+        if min_ctx <= bucket <= max_ctx and needed <= bucket:
+            return bucket, num_predict
+    return max_ctx, num_predict
+
+
+_RAW_ENCODINGS = ("utf-8-sig", "cp1252", "latin-1")
+
+
 def read_raw_csv(file_path: str | Path) -> pd.DataFrame:
     # Read as raw strings without default NA coercion so fake nulls like "N/A"
-    # stay distinct from truly empty cells. utf-8-sig handles Excel BOM headers.
-    return pd.read_csv(file_path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+    # stay distinct from truly empty cells. utf-8-sig strips Excel BOM headers.
+    last_err: Exception | None = None
+    for enc in _RAW_ENCODINGS:
+        try:
+            return pd.read_csv(file_path, dtype=str, keep_default_na=False, encoding=enc)
+        except UnicodeDecodeError as exc:
+            last_err = exc
+    raise RuntimeError(f"Failed to decode CSV with encodings {_RAW_ENCODINGS}: {last_err}") from last_err
 
 
 def iqr_bounds(values: pd.Series) -> tuple[float, float] | None:
@@ -51,11 +83,23 @@ def profiler_csv(file_path: str | Path) -> dict:
     df = read_raw_csv(file_path)
     cols_with_ws = [c for c in df.columns if c != c.strip()]
 
+    empty_row_count = (
+        int(
+            pd.DataFrame({c: df[c].str.strip() == "" for c in df.columns})
+            .all(axis=1)
+            .sum()
+        )
+        if len(df) > 0 and len(df.columns) > 0
+        else 0
+    )
+
     file_info: dict = {
         "rows": int(df.shape[0]),
         "columns": int(df.shape[1]),
         "duplicate_rows": int(df.duplicated().sum()),
     }
+    if empty_row_count > 0:
+        file_info["empty_rows"] = empty_row_count
     if cols_with_ws:
         file_info["columns_with_whitespace"] = cols_with_ws
 
