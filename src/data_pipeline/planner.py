@@ -43,13 +43,20 @@ def validate_plan_columns(plan: CleaningPlan, valid_columns: set[str]) -> Cleani
     return plan
 
 
+def _compact_profile_json(profile: dict) -> str:
+    payload = dict(profile)
+    if len(profile.get("column_info", {})) > 10 and "sample_rows" in payload:
+        payload["sample_rows"] = payload["sample_rows"][:2]
+    return json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
+
+
 def create_cleaning_plan(
     profile: dict,
     model_name: str = "qwen3:4b",
     think: bool | None = False,
 ):
     columns = list(profile["column_info"].keys())
-    profile_text = json.dumps(profile, indent=2, ensure_ascii=False)
+    profile_text = _compact_profile_json(profile)
     system_prompt = """You are a strict data-cleaning planner.
 Audit the entire dataset profile JSON—including file_info, every column in column_info, and sample_rows—and report ALL real data quality issues supported by the report.
 Pay attention to deterministic flags such as fake_null_count, fake_null_examples, has_whitespace_issues, has_mixed_case, looks_numeric_text, has_mixed_date_formats, negative_count, and outlier_examples.
@@ -66,7 +73,7 @@ Rules:
 - A column with multiple issues MUST have multiple separate steps (do not limit to one step per column).
 - NEVER include a step for a clean column or a column with no issues—omit clean columns from steps completely.
 - Only report issues clearly backed by the JSON; do not touch clean columns or valid ID columns.
-- Write clear plain-English descriptions in 'issue' instead of copying raw JSON key names.
+- Write clear, concise plain-English descriptions in 'issue' and keep 'details' short (one brief phrase).
 - Return valid JSON matching the required schema."""
 
     extra = {"think": think} if think is not None else {}
@@ -83,14 +90,21 @@ Rules:
         format=build_plan_schema(columns),
         options={
             "temperature": 0,
-            "num_ctx": 4096,
-            "num_predict": 1024,
+            "num_ctx": 8192,
+            "num_predict": 4096,
             "repeat_penalty": 1.1,
         },
         **extra,
     )
 
-    plan = CleaningPlan.model_validate_json(response.message.content)
+    content = response.message.content
+    if getattr(response, "done_reason", None) == "length":
+        raise RuntimeError(
+            "Planner output was truncated (hit num_predict=4096). "
+            "Try a smaller CSV or increase num_predict in planner.py."
+        )
+
+    plan = CleaningPlan.model_validate_json(content)
     validate_plan_columns(plan, set(columns))
     return plan, response
 

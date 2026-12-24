@@ -1,47 +1,53 @@
 {
-  "dataset_summary": "The profile shows a small table with 20 rows and 7 columns. The `duplicate_rows` count is 5, indicating that 5 rows are duplicates of existing ones. The column `city` has a null value and a trailing/leading whitespace issue (’ kanpur ’). The column `price` contains numeric values stored as strings, some with currency symbols or separators (₹, , Rs). The column `order_date` has mixed date formats (ISO and DD/MM/YYYY). The column `quantity` shows a negative minimum value (-5), which is an outlier for a count/amount field. The column `status` has 2 nulls out of 20 rows.",
+  "dataset_summary": "The profile shows a small table with 20 rows, 7 columns, and 5 duplicate rows. The columns are: order_id (int64), customer_name (str), order_date (str), city (str), price (str), quantity (int64), status (str). Key quality issues detected: 1) 5 duplicate rows overall (duplicate_rows > 0). 2) Two fake nulls in customer_name (value ’-’). 3) One fake null in city (’N/A’) plus whitespace and case inconsistencies. 4) date_format_examples show mixed date formats. 5) price column is stored as text with numeric values plus currency symbols/commas; one outlier (9999999.0). 6) quantity has a negative value (-5) and an outlier (600). 7) status has 2 nulls.",
   "steps": [
     {
       "column": "ALL",
-      "issue": "Table-level duplicates",
+      "issue": "drop_duplicates",
       "action": "drop_duplicates",
-      "details": "Remove duplicate rows using the default row‑by‑row comparison."
+      "details": "Remove duplicate rows across all columns to reduce redundancy."
+    },
+    {
+      "column": "customer_name",
+      "issue": "replace_fake_nulls",
+      "action": "replace_fake_nulls",
+      "details": "Replace the fake null ’-’ with a valid name or empty string."
     },
     {
       "column": "city",
-      "issue": "Missing value and whitespace hygiene",
-      "action": "handle_missing",
-      "details": "Replace the single null entry in `city` with a placeholder or impute from median."
-    },
-    {
-      "column": "city",
-      "issue": "Leading/trailing whitespace",
+      "issue": "strip_whitespace",
       "action": "strip_whitespace",
-      "details": "Trim spaces from the string value ’ kanpur ’."
+      "details": "Trim leading/trailing whitespace from city values."
     },
     {
-      "column": "price",
-      "issue": "Numeric values stored as text with symbols/separators",
-      "action": "convert_to_numeric",
-      "details": "Convert `price` from string to numeric, removing currency symbol and comma separators (e.g., ’₹1,500’ → 1500)."
+      "column": "city",
+      "issue": "standardize_case",
+      "action": "standardize_case",
+      "details": "Normalize city casing to title case (e.g., ’Kanpur’, ’Delhi’)."
     },
     {
       "column": "order_date",
-      "issue": "Mixed date formats",
+      "issue": "parse_dates",
       "action": "parse_dates",
-      "details": "Convert `order_date` to a consistent ISO format (YYYY‑MM‑DD), handling both YYYY‑MM‑DD and DD/MM/YYYY inputs."
+      "details": "Convert order_date to a consistent datetime format, handling mixed formats such as ’2026-01-05’ and ’07/01/2026’."
+    },
+    {
+      "column": "price",
+      "issue": "convert_to_numeric",
+      "action": "convert_to_numeric",
+      "details": "Convert price from text to numeric, removing currency symbols and commas, and handling the outlier 9999999.0."
     },
     {
       "column": "quantity",
-      "issue": "Numeric outlier (negative value)",
+      "issue": "flag_outliers",
       "action": "flag_outliers",
-      "details": "Flag the -5 value in `quantity` as an outlier for further investigation."
+      "details": "Flag the negative value -5 and the extreme outlier 600 for further review."
     },
     {
       "column": "status",
-      "issue": "Missing values",
+      "issue": "handle_missing",
       "action": "handle_missing",
-      "details": "Replace the two null entries in `status` with a placeholder or median value."
+      "details": "Impute or clean the two null status values (e.g., by mode or median)."
     }
   ]
 }

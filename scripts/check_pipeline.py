@@ -1,5 +1,6 @@
 """Smoke checks for profiler_csv and planner schema/column validation (no Ollama required)."""
 
+import inspect
 import json
 import tempfile
 from pathlib import Path
@@ -7,7 +8,9 @@ from pathlib import Path
 from data_pipeline.planner import (
     CleaningPlan,
     CleaningStep,
+    _compact_profile_json,
     build_plan_schema,
+    create_cleaning_plan,
     validate_plan_columns,
 )
 from data_pipeline.profiler import profiler_csv
@@ -61,6 +64,19 @@ def check_edge_cases() -> None:
 
 
 def check_planner_validation() -> None:
+    sig = inspect.signature(create_cleaning_plan)
+    assert sig.parameters["model_name"].default == "qwen3:4b"
+    assert sig.parameters["think"].default is False
+
+    wide_profile = {
+        "file_info": {"rows": 100, "columns": 12, "duplicate_rows": 0},
+        "column_info": {f"c{i}": {} for i in range(12)},
+        "sample_rows": [{"c0": str(i)} for i in range(5)],
+    }
+    compact_text = _compact_profile_json(wide_profile)
+    assert "\n" not in compact_text
+    assert len(json.loads(compact_text)["sample_rows"]) == 2
+
     columns = ["city", "price"]
     schema = build_plan_schema(columns)
     assert schema["$defs"]["CleaningStep"]["properties"]["column"]["enum"] == [

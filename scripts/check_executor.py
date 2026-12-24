@@ -42,9 +42,9 @@ def check_messy_data_with_qwen3_plan() -> None:
         flags = " ".join(df["_quality_flags"].tolist())
         assert "quantity:negative" in flags
         assert "quantity:iqr_high" in flags
-        # Verify unaddressed planner misses are reported honestly
+        # Verify remaining unaddressed planner misses are reported honestly
         unaddressed = "\n".join(report["unaddressed_issues"])
-        assert "customer_name" in unaddressed and "fake null" in unaddressed
+        assert "price" in unaddressed and "missing" in unaddressed
         assert "status" in unaddressed and "missing" in unaddressed
 
 

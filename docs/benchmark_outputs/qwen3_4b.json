@@ -1,53 +1,65 @@
 {
-  "dataset_summary": "The dataset has 20 rows and 7 columns. There are 5 duplicate rows in the entire dataset. The 'city' column has leading/trailing whitespace issues (e.g., ' kanpur '), null values (1 row), and inconsistent capitalization (e.g., 'KANPUR'). The 'price' column contains non-numeric strings with currency symbols and units (e.g., '₹1,500', '450 Rs'), null values (1 row), and whitespace issues. The 'order_date' column has mixed date formats (e.g., '2026-01-05', '07/01/2026'). The 'quantity' column has a negative value (-5) which is impossible for quantity.",
+  "dataset_summary": "The dataset has 20 rows and 7 columns. There are 5 duplicate rows in the entire table. The 'customer_name' column has 2 fake nulls (represented as '-'), the 'city' column has 1 fake null ('N/A') and whitespace issues, and inconsistent capitalization. The 'order_date' column has mixed date formats. The 'price' column contains non-numeric text values with currency symbols and commas, and one extreme outlier value of 9999999.0. The 'quantity' column has a negative value (-5) and an outlier of 600.",
   "steps": [
     {
       "column": "ALL",
-      "issue": "Duplicate rows exist in the dataset",
+      "issue": "Table-level duplicates exist (5 duplicate rows)",
       "action": "drop_duplicates",
-      "details": "There are 5 duplicate rows detected"
+      "details": "There are 5 duplicate rows in the dataset"
+    },
+    {
+      "column": "customer_name",
+      "issue": "2 fake nulls present as '-'",
+      "action": "replace_fake_nulls",
+      "details": "2 entries with value '-' indicate fake nulls"
     },
     {
       "column": "city",
-      "issue": "Leading and trailing whitespace present in city names",
-      "action": "strip_whitespace",
-      "details": "Values like ' kanpur ' have leading/trailing spaces"
+      "issue": "1 fake null ('N/A') and whitespace issues",
+      "action": "replace_fake_nulls",
+      "details": "1 entry with 'N/A' is a fake null"
     },
     {
       "column": "city",
-      "issue": "Inconsistent capitalization of city names",
+      "issue": "inconsistent capitalization in city names",
       "action": "standardize_case",
-      "details": "Values like 'KANPUR' and 'kanpur' exist in the column"
+      "details": "Examples include 'Kanpur', 'kanpur', and 'KANPUR'"
     },
     {
       "column": "city",
-      "issue": "Missing values in city column",
-      "action": "handle_missing",
-      "details": "1 row has null value for city"
-    },
-    {
-      "column": "price",
-      "issue": "Non-numeric strings with currency symbols and units",
-      "action": "convert_to_numeric",
-      "details": "Values like '₹1,500' and '450 Rs' contain non-numeric characters that need cleaning"
-    },
-    {
-      "column": "price",
-      "issue": "Missing values in price column",
-      "action": "handle_missing",
-      "details": "1 row has null value for price"
+      "issue": "leading/trailing whitespace in city names",
+      "action": "strip_whitespace",
+      "details": "Example: ' kanpur ' has leading and trailing spaces"
     },
     {
       "column": "order_date",
-      "issue": "Mixed date formats in order dates",
+      "issue": "mixed date formats (e.g., YYYY-MM-DD, MM/DD/YYYY)",
       "action": "parse_dates",
-      "details": "Dates are in both 'YYYY-MM-DD' and 'MM/DD/YYYY' formats (e.g., '2026-01-05', '07/01/2026')"
+      "details": "Examples include '2026-01-05', '07/01/2026', and 'Jan 10, 2026'"
+    },
+    {
+      "column": "price",
+      "issue": "non-numeric text values with currency symbols",
+      "action": "convert_to_numeric",
+      "details": "Examples include '₹1,500' and '450 Rs' which are not valid numeric strings"
+    },
+    {
+      "column": "price",
+      "issue": "extreme outlier value of 9999999.0",
+      "action": "flag_outliers",
+      "details": "One entry has a price of 9999999.0 which is an extreme outlier"
     },
     {
       "column": "quantity",
-      "issue": "Impossible negative quantity value",
+      "issue": "negative value (-5) in quantity",
       "action": "flag_outliers",
-      "details": "The minimum quantity is -5, which is invalid for a physical count"
+      "details": "Quantity has a negative value (-5) which is invalid for this context"
+    },
+    {
+      "column": "quantity",
+      "issue": "outlier value of 600 in quantity",
+      "action": "flag_outliers",
+      "details": "Quantity has an entry of 600 which may be an outlier given typical order quantities"
     }
   ]
 }

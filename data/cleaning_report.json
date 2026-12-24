@@ -4,13 +4,31 @@
   "rows_before": 20,
   "rows_after": 15,
   "rows_dropped": 5,
-  "flagged_rows": 3,
+  "flagged_rows": 4,
   "execution_log": [
     {
       "column": "city",
       "action": "strip_whitespace",
-      "issue": "Leading and trailing whitespace present in city names",
-      "details": "Values like ' kanpur ' have leading/trailing spaces",
+      "issue": "leading/trailing whitespace in city names",
+      "details": "Example: ' kanpur ' has leading and trailing spaces",
+      "status": "applied",
+      "cells_changed": 1,
+      "warnings": []
+    },
+    {
+      "column": "customer_name",
+      "action": "replace_fake_nulls",
+      "issue": "2 fake nulls present as '-'",
+      "details": "2 entries with value '-' indicate fake nulls",
+      "status": "applied",
+      "cells_changed": 2,
+      "warnings": []
+    },
+    {
+      "column": "city",
+      "action": "replace_fake_nulls",
+      "issue": "1 fake null ('N/A') and whitespace issues",
+      "details": "1 entry with 'N/A' is a fake null",
       "status": "applied",
       "cells_changed": 1,
       "warnings": []
@@ -18,8 +36,8 @@
     {
       "column": "city",
       "action": "standardize_case",
-      "issue": "Inconsistent capitalization of city names",
-      "details": "Values like 'KANPUR' and 'kanpur' exist in the column",
+      "issue": "inconsistent capitalization in city names",
+      "details": "Examples include 'Kanpur', 'kanpur', and 'KANPUR'",
       "status": "applied",
       "cells_changed": 2,
       "warnings": []
@@ -27,8 +45,8 @@
     {
       "column": "price",
       "action": "convert_to_numeric",
-      "issue": "Non-numeric strings with currency symbols and units",
-      "details": "Values like '₹1,500' and '450 Rs' contain non-numeric characters that need cleaning",
+      "issue": "non-numeric text values with currency symbols",
+      "details": "Examples include '₹1,500' and '450 Rs' which are not valid numeric strings",
       "status": "applied",
       "cells_changed": 3,
       "warnings": []
@@ -36,8 +54,8 @@
     {
       "column": "order_date",
       "action": "parse_dates",
-      "issue": "Mixed date formats in order dates",
-      "details": "Dates are in both 'YYYY-MM-DD' and 'MM/DD/YYYY' formats (e.g., '2026-01-05', '07/01/2026')",
+      "issue": "mixed date formats (e.g., YYYY-MM-DD, MM/DD/YYYY)",
+      "details": "Examples include '2026-01-05', '07/01/2026', and 'Jan 10, 2026'",
       "status": "applied",
       "cells_changed": 6,
       "warnings": [
@@ -47,37 +65,35 @@
     {
       "column": "ALL",
       "action": "drop_duplicates",
-      "issue": "Duplicate rows exist in the dataset",
-      "details": "There are 5 duplicate rows detected",
+      "issue": "Table-level duplicates exist (5 duplicate rows)",
+      "details": "There are 5 duplicate rows in the dataset",
       "status": "applied",
       "rows_changed": 5,
       "warnings": []
     },
     {
-      "column": "city",
-      "action": "handle_missing",
-      "issue": "Missing values in city column",
-      "details": "1 row has null value for city",
-      "status": "applied",
-      "cells_changed": 0,
-      "warnings": []
-    },
-    {
       "column": "price",
-      "action": "handle_missing",
-      "issue": "Missing values in price column",
-      "details": "1 row has null value for price",
+      "action": "flag_outliers",
+      "issue": "extreme outlier value of 9999999.0",
+      "details": "One entry has a price of 9999999.0 which is an extreme outlier",
       "status": "applied",
-      "cells_changed": 0,
-      "warnings": [
-        "Left 1 missing numeric value(s) as NA (policy='leave')."
-      ]
+      "cells_changed": 1,
+      "warnings": []
     },
     {
       "column": "quantity",
       "action": "flag_outliers",
-      "issue": "Impossible negative quantity value",
-      "details": "The minimum quantity is -5, which is invalid for a physical count",
+      "issue": "negative value (-5) in quantity",
+      "details": "Quantity has a negative value (-5) which is invalid for this context",
+      "status": "applied",
+      "cells_changed": 3,
+      "warnings": []
+    },
+    {
+      "column": "quantity",
+      "action": "flag_outliers",
+      "issue": "outlier value of 600 in quantity",
+      "details": "Quantity has an entry of 600 which may be an outlier given typical order quantities",
       "status": "applied",
       "cells_changed": 3,
       "warnings": []
@@ -244,13 +260,10 @@
       },
       "customer_name": {
         "dtype": "str",
-        "null_count": 0,
-        "null_pct": 0.0,
-        "fake_null_count": 1,
+        "null_count": 1,
+        "null_pct": 6.67,
+        "fake_null_count": 0,
         "unique_count": 14,
-        "fake_null_examples": [
-          "-"
-        ],
         "sample_values": [
           "Rohan Sharma",
           "Priya Verma",
@@ -279,13 +292,10 @@
       },
       "city": {
         "dtype": "str",
-        "null_count": 0,
-        "null_pct": 0.0,
-        "fake_null_count": 1,
+        "null_count": 1,
+        "null_pct": 6.67,
+        "fake_null_count": 0,
         "unique_count": 6,
-        "fake_null_examples": [
-          "N/A"
-        ],
         "sample_values": [
           "Kanpur",
           "Lucknow",
@@ -339,12 +349,13 @@
       },
       "_quality_flags": {
         "dtype": "str",
-        "null_count": 12,
-        "null_pct": 80.0,
+        "null_count": 11,
+        "null_pct": 73.33,
         "fake_null_count": 0,
-        "unique_count": 2,
+        "unique_count": 3,
         "sample_values": [
           "quantity:negative",
+          "price:iqr_high",
           "quantity:iqr_high"
         ],
         "has_whitespace_issues": false,
@@ -364,6 +375,16 @@
       "detail": "True"
     },
     {
+      "check": "customer_name:no_fake_nulls",
+      "passed": true,
+      "detail": "fake_nulls=0"
+    },
+    {
+      "check": "city:no_fake_nulls",
+      "passed": true,
+      "detail": "fake_nulls=0"
+    },
+    {
       "check": "price:converted_from_text",
       "passed": true,
       "detail": "True"
@@ -380,8 +401,8 @@
     }
   ],
   "unaddressed_issues": [
-    "customer_name: 1 fake null(s) remain (['-'])",
-    "city: 1 fake null(s) remain (['N/A'])",
+    "customer_name: 1 missing value(s) remain",
+    "city: 1 missing value(s) remain",
     "price: 1 missing value(s) remain",
     "price: outlier values present ([9999999.0])",
     "quantity: 1 negative value(s)",
